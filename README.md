@@ -1,6 +1,14 @@
 # 服装库存管理系统
 
-基于 Node.js + Express + MongoDB 的服装库存管理 API 系统。
+基于 Next.js App Router + Node.js + MongoDB 的服装库存管理 API 系统。
+
+## 服务入口
+
+Next.js 在 3000 端口提供 /api 路由，公开站点和后台界面均由独立 Vue 项目提供。业务接口统一使用 POST。仅开放 /api 前缀，测试直接复用同一套接口处理函数。使用本地磁盘保存文件，部署时持久化 public/uploads。
+
+安装依赖后使用 npm run dev 开发。生产先 npm run build 再 npm start。Next.js 自动加载当前环境的 .env 文件。页面使用 YM_ 加18 位大写英文字母主键、ownerId、revision 和 blocks。生产数据库需配置 MONGODB_URI 或对应连接参数，并设置 JWT_SECRET。
+
+运行 npm test -- --runInBand --coverage=false 检查各业务模块。构建后运行 npm run test:next 通过本地端口测试真实 Next.js API，使用独立临时 MongoDB。
 
 ## 功能特性
 
@@ -13,16 +21,14 @@
 
 ## 技术栈
 
-- **后端**: Node.js + Express
+- **后端**: Next.js App Router + Node.js
 - **数据库**: MongoDB
 - **测试**: Jest + Supertest + MongoDB Memory Server
-- **文件上传**: Multer
+- **文件上传**: Busboy
 
 ## API 设计
 
-- **统一请求方法**: 所有接口使用 POST 请求
-- **路径表示操作**: 通过路径区分增删改查
-- **统一响应格式**: 标准 JSON 响应格式
+业务模块使用固定路径，JSON 请求体通过 action 指定操作。例如向 `/api/clothing` 提交 `{"action":"detail","id":"服装编号"}`。详见 [页面编辑器](CMS_API.md)。
 
 ## 快速开始
 
@@ -127,6 +133,7 @@ npm run dev
 **生产环境**
 
 ```bash
+npm run build
 npm run prod
 ```
 
@@ -143,16 +150,12 @@ npm test
 
 ## 项目结构
 
-```
-src/
-├── config/          # 配置文件
-├── middlewares/     # 中间件
-├── models/          # 数据模型
-├── routes/          # 路由
-└── services/        # 业务服务
-tests/               # 测试文件
-public/uploads/      # 图片上传目录
-```
+- `app/api/<资源名>/` 集中维护同一业务。以服装为例，`clothing/route.js` 处理全部服装操作，`clothing/service.js` 处理库存业务，`clothing/model.js` 定义数据结构。按需添加文件。
+- `app/api/public/` 提供匿名访问接口，复用对应业务的模型和服务。
+- `config` 管理数据库连接和配置。
+- `utils` 提供鉴权、请求处理和文件工具。
+- `scripts` 包含管理员工具和生产模式集成测试。
+- `tests` 包含接口回归测试。
 
 ## 许可证
 

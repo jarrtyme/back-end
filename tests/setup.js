@@ -15,10 +15,7 @@ beforeAll(async () => {
   const mongoUri = mongoServer.getUri()
   
   // 连接到内存数据库
-  await mongoose.connect(mongoUri, {
-    useNewUrlParser: true,
-    useUnifiedTopology: true,
-  })
+  await mongoose.connect(mongoUri)
 })
 
 // 测试后清理

@@ -30,3 +30,8 @@ public/uploads/*
 # Build artifacts
 dist/
 build/
+
+.next/
+
+.env.development
+.env.production

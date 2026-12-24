@@ -1,37 +1,10 @@
 const request = require('supertest')
-const app = require('../app')
-const UserModel = require('../src/models/userModel')
+const app = require('./api')
 
 describe('JWT认证API测试', () => {
-  let app
-  let server
-  let testUser
   let authToken
 
-  beforeAll(async () => {
-    // 设置测试环境
-    process.env.NODE_ENV = 'test'
-    // 使用与中间件相同的默认密钥
-    process.env.JWT_SECRET = 'your-super-secret-jwt-key-change-in-production'
-    
-    app = require('../app')
-    server = app.listen(0) // 使用随机端口
-  })
-
-  afterAll(async () => {
-    // 清理测试数据
-    await UserModel.deleteMany({})
-    if (server) {
-      server.close()
-    }
-  })
-
-  beforeEach(async () => {
-    // 清理用户数据
-    await UserModel.deleteMany({})
-  })
-
-  describe('POST /auth/register - 用户注册', () => {
+  describe('用户注册', () => {
     test('应该成功注册新用户', async () => {
       const userData = {
         username: 'testuser',
@@ -40,7 +13,7 @@ describe('JWT认证API测试', () => {
       }
 
       const response = await request(app)
-        .post('/auth/register')
+        .post('/api/users').send({ action: 'register' })
         .send(userData)
         .expect(201)
 
@@ -62,12 +35,12 @@ describe('JWT认证API测试', () => {
 
       // 先注册一个用户
       await request(app)
-        .post('/auth/register')
+        .post('/api/users').send({ action: 'register' })
         .send(userData)
 
       // 尝试注册相同用户名
       const response = await request(app)
-        .post('/auth/register')
+        .post('/api/users').send({ action: 'register' })
         .send(userData)
         .expect(400)
 
@@ -77,7 +50,7 @@ describe('JWT认证API测试', () => {
 
     test('应该拒绝无效数据', async () => {
       const response = await request(app)
-        .post('/auth/register')
+        .post('/api/users').send({ action: 'register' })
         .send({
           username: 'ab', // 太短
           email: 'invalid-email',
@@ -89,7 +62,7 @@ describe('JWT认证API测试', () => {
     })
   })
 
-  describe('POST /auth/login - 用户登录', () => {
+  describe('用户登录', () => {
     beforeEach(async () => {
       // 创建测试用户
       const userData = {
@@ -98,13 +71,13 @@ describe('JWT认证API测试', () => {
         password: 'password123'
       }
       await request(app)
-        .post('/auth/register')
+        .post('/api/users').send({ action: 'register' })
         .send(userData)
     })
 
     test('应该成功登录', async () => {
       const response = await request(app)
-        .post('/auth/login')
+        .post('/api/sessions').send({ action: 'login' })
         .send({
           username: 'testuser',
           password: 'password123'
@@ -120,7 +93,7 @@ describe('JWT认证API测试', () => {
 
     test('应该支持邮箱登录', async () => {
       const response = await request(app)
-        .post('/auth/login')
+        .post('/api/sessions').send({ action: 'login' })
         .send({
           username: 'test@example.com', // 使用邮箱登录
           password: 'password123'
@@ -133,7 +106,7 @@ describe('JWT认证API测试', () => {
 
     test('应该拒绝错误密码', async () => {
       const response = await request(app)
-        .post('/auth/login')
+        .post('/api/sessions').send({ action: 'login' })
         .send({
           username: 'testuser',
           password: 'wrongpassword'
@@ -146,7 +119,7 @@ describe('JWT认证API测试', () => {
 
     test('应该拒绝不存在的用户', async () => {
       const response = await request(app)
-        .post('/auth/login')
+        .post('/api/sessions').send({ action: 'login' })
         .send({
           username: 'nonexistent',
           password: 'password123'
@@ -158,7 +131,7 @@ describe('JWT认证API测试', () => {
     })
   })
 
-  describe('POST /auth/profile - 获取用户信息', () => {
+  describe('获取用户信息', () => {
     beforeEach(async () => {
       // 注册并登录用户
       const userData = {
@@ -168,7 +141,7 @@ describe('JWT认证API测试', () => {
       }
       
       const registerResponse = await request(app)
-        .post('/auth/register')
+        .post('/api/users').send({ action: 'register' })
         .send(userData)
       
       authToken = registerResponse.body.data.token
@@ -176,7 +149,7 @@ describe('JWT认证API测试', () => {
 
     test('应该成功获取用户信息', async () => {
       const response = await request(app)
-        .post('/auth/profile')
+        .post('/api/me').send({ action: 'profile' })
         .set('Authorization', `Bearer ${authToken}`)
         .expect(200)
 
@@ -188,7 +161,7 @@ describe('JWT认证API测试', () => {
 
     test('应该拒绝无token请求', async () => {
       const response = await request(app)
-        .post('/auth/profile')
+        .post('/api/me').send({ action: 'profile' })
         .expect(401)
 
       expect(response.body.code).toBe(401)
@@ -197,7 +170,7 @@ describe('JWT认证API测试', () => {
 
     test('应该拒绝无效token', async () => {
       const response = await request(app)
-        .post('/auth/profile')
+        .post('/api/me').send({ action: 'profile' })
         .set('Authorization', 'Bearer invalid-token')
         .expect(401)
 
@@ -206,7 +179,7 @@ describe('JWT认证API测试', () => {
     })
   })
 
-  describe('POST /auth/verify - 验证token', () => {
+  describe('验证token', () => {
     beforeEach(async () => {
       // 注册并登录用户
       const userData = {
@@ -216,7 +189,7 @@ describe('JWT认证API测试', () => {
       }
       
       const registerResponse = await request(app)
-        .post('/auth/register')
+        .post('/api/users').send({ action: 'register' })
         .send(userData)
       
       authToken = registerResponse.body.data.token
@@ -224,7 +197,7 @@ describe('JWT认证API测试', () => {
 
     test('应该成功验证有效token', async () => {
       const response = await request(app)
-        .post('/auth/verify')
+        .post('/api/sessions').send({ action: 'verify' })
         .set('Authorization', `Bearer ${authToken}`)
         .expect(200)
 
@@ -235,7 +208,7 @@ describe('JWT认证API测试', () => {
 
     test('应该拒绝无效token', async () => {
       const response = await request(app)
-        .post('/auth/verify')
+        .post('/api/sessions').send({ action: 'verify' })
         .set('Authorization', 'Bearer invalid-token')
         .expect(401)
 
@@ -253,7 +226,7 @@ describe('JWT认证API测试', () => {
       }
       
       const registerResponse = await request(app)
-        .post('/auth/register')
+        .post('/api/users').send({ action: 'register' })
         .send(userData)
       
       authToken = registerResponse.body.data.token
@@ -261,7 +234,7 @@ describe('JWT认证API测试', () => {
 
     test('服装管理API应该需要鉴权', async () => {
       const response = await request(app)
-        .post('/clothing/stats')
+        .post('/api/clothing').send({ action: 'stats' })
         .expect(401)
 
       expect(response.body.code).toBe(401)
@@ -270,8 +243,7 @@ describe('JWT认证API测试', () => {
 
     test('图片上传API应该需要鉴权', async () => {
       const response = await request(app)
-        .post('/upload/list')
-        .send({})
+        .post('/api/uploads').send({ action: 'list' })
         .expect(401)
 
       expect(response.body.code).toBe(401)
@@ -280,7 +252,7 @@ describe('JWT认证API测试', () => {
 
     test('使用有效token应该可以访问受保护的路由', async () => {
       const response = await request(app)
-        .post('/clothing/stats')
+        .post('/api/clothing').send({ action: 'stats' })
         .set('Authorization', `Bearer ${authToken}`)
         .expect(200)
 

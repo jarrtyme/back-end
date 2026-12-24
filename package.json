@@ -3,35 +3,34 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "start": "node ./bin/www",
-    "dev": "nodemon -r dotenv/config ./bin/www dotenv_config_path=.env.development",
+    "start": "next start -p 3000",
+    "dev": "next dev --webpack -p 3000",
     "test": "NODE_ENV=test jest",
     "test:watch": "NODE_ENV=test jest --watch",
     "test:coverage": "NODE_ENV=test jest --coverage",
     "test:upload": "NODE_ENV=test jest tests/upload.test.js",
-    "prod": "NODE_ENV=production node -r dotenv/config ./bin/www dotenv_config_path=.env.production",
+    "prod": "npm start",
     "create:super-admin": "node scripts/createSuperAdmin.js",
-    "list:super-admins": "node scripts/listSuperAdmins.js"
+    "list:super-admins": "node scripts/listSuperAdmins.js",
+    "build": "next build --webpack",
+    "test:next": "node scripts/testNext.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.2",
-    "cookie-parser": "~1.4.4",
-    "cors": "^2.8.5",
-    "debug": "~2.6.9",
+    "busboy": "^1.6.0",
     "dotenv": "^17.2.3",
-    "express": "~4.16.1",
-    "http-errors": "~1.6.3",
     "jsonwebtoken": "^9.0.2",
     "mime-types": "^3.0.1",
     "mongoose": "^8.6.1",
-    "morgan": "~1.9.1",
-    "multer": "^2.0.2",
-    "path-is-inside": "^1.0.2"
+    "next": "^16.5.3",
+    "node": "^22.24.0",
+    "path-is-inside": "^1.0.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "jest": "^30.2.0",
     "mongodb-memory-server": "^10.2.3",
-    "nodemon": "^3.0.0",
     "supertest": "^7.1.4"
   }
 }

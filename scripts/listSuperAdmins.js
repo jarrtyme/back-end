@@ -7,8 +7,8 @@
 
 require('dotenv').config()
 const mongoose = require('mongoose')
-const UserModel = require('../src/models/userModel')
-const connectDB = require('../src/config/dbConnect')
+const UserModel = require('../app/api/users/model')
+const connectDB = require('../config/connection')
 
 async function listSuperAdmins() {
   try {
