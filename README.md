@@ -1,162 +1,43 @@
-# 服装库存管理系统
+# 站点管理后端
 
-基于 Next.js App Router + Node.js + MongoDB 的服装库存管理 API 系统。
+Next.js 负责 API，Vue 负责公开站点和管理后台。两个仓库需分别启动。
 
-## 服务入口
+## 本地启动
 
-Next.js 在 3000 端口提供 /api 路由，公开站点和后台界面均由独立 Vue 项目提供。业务接口统一使用 POST。仅开放 /api 前缀，测试直接复用同一套接口处理函数。使用本地磁盘保存文件，部署时持久化 public/uploads。
+在后端仓库使用 Node.js 22，先执行 `npm ci`。首次配置时复制 `.env.example` 为 `.env`，填写可用的 MongoDB 连接和独立的 JWT_SECRET。已有配置请保留。
 
-安装依赖后使用 npm run dev 开发。生产先 npm run build 再 npm start。Next.js 自动加载当前环境的 .env 文件。页面使用 YM_ 加18 位大写英文字母主键、ownerId、revision 和 blocks。生产数据库需配置 MONGODB_URI 或对应连接参数，并设置 JWT_SECRET。
+- 数据库优先读取 MONGODB_URI，也可以分别设置 MONGODB_HOST、MONGODB_PORT、MONGODB_DATABASE 和账号信息。
+- 开发模式下 `.env.development` 可覆盖 `.env`。创建管理员的脚本读取 `.env`，请确认两者指向同一数据库。
+- 执行 `npm run dev` 启动 3000 端口。另开终端在前端仓库执行 `npm ci` 和 `npm run dev`，打开 [后台登录页](http://localhost:8080/login)。
 
-运行 npm test -- --runInBand --coverage=false 检查各业务模块。构建后运行 npm run test:next 通过本地端口测试真实 Next.js API，使用独立临时 MongoDB。
+## 修改功能时找哪个文件
 
-## 功能特性
+| 任务 | 入口 |
+| --- | --- |
+| 页面列表、草稿、发布 | [页面接口](app/api/pages/route.js) |
+| 增加页面组件类型 | [组件校验](app/api/pages/inlineBlock.js) 和前端组件配置 |
+| 站点基本、安全、通知设置 | [设置接口](app/api/settings/route.js) |
+| 账号和菜单权限 | [用户接口](app/api/users/route.js) 与 [权限规则](app/api/permission-templates/service.js) |
+| 上传与文件读取 | [上传接口](app/api/uploads/route.js) 与 [文件读取](app/files/route.js) |
+| 创建超级管理员 | [管理员脚本](scripts/README.md) |
 
-- 🏪 **服装管理**: 完整的 CRUD 操作，支持库存管理
-- 📸 **图片上传**: 支持批量图片上传和管理
-- 🔄 **自动计算**: 自动计算售卖件数和利润
-- 📊 **库存统计**: 实时库存统计和分析
-- 🧪 **单元测试**: 完整的测试覆盖
-- 🔒 **安全防护**: 文件类型验证、路径遍历防护
+同一业务目录的 route.js 处理请求，service.js 处理复用的业务逻辑，model.js 定义数据库字段。公共鉴权在 utils/session.js。
 
-## 技术栈
+## 调用接口
 
-- **后端**: Next.js App Router + Node.js
-- **数据库**: MongoDB
-- **测试**: Jest + Supertest + MongoDB Memory Server
-- **文件上传**: Busboy
+业务请求统一用 POST，JSON 中的 action 指定操作。登录后管理请求携带 Bearer Token。公开页面无需登录。
 
-## API 设计
-
-业务模块使用固定路径，JSON 请求体通过 action 指定操作。例如向 `/api/clothing` 提交 `{"action":"detail","id":"服装编号"}`。详见 [页面编辑器](CMS_API.md)。
-
-## 快速开始
-
-### 安装依赖
-
-```bash
-npm install
+```sh
+curl http://localhost:3000/api/public/pages -H 'Content-Type: application/json' \
+  -d '{"action":"detail","id":"YM_ABCDEFGHIJKLMNOPQR"}'
 ```
 
-### 配置数据库
+示例 ID 需换成已发布且启用的页面编号。详见 [接口清单](API_OVERVIEW.md)、[页面编辑](CMS_API.md)、[上传与下载](UPLOAD_API.md)。
 
-#### 开发环境
+## 测试与部署
 
-创建 `.env.development` 文件：
+执行 `npm test -- --runInBand --coverage=false` 运行回归测试。执行 `npm run build` 后可用 `npm run test:next` 在临时数据库测试生产接口。生产服务用 `npm start` 启动，持久化 public/uploads 并配置反向代理。
 
-```env
-NODE_ENV=development
-MONGODB_HOST=localhost
-MONGODB_PORT=27017
-MONGODB_DATABASE=clothing_inventory
-```
+## Git 同步
 
-#### 生产环境
-
-创建 `.env.production` 文件，配置 MongoDB 认证信息：
-
-**方式一：使用完整连接字符串（推荐）**
-
-```env
-NODE_ENV=production
-MONGODB_URI=mongodb://username:password@host:port/database?authSource=admin
-```
-
-**方式二：使用分离的配置项**
-
-```env
-NODE_ENV=production
-MONGODB_HOST=your-mongodb-host
-MONGODB_PORT=27017
-MONGODB_DATABASE=clothing_inventory
-MONGODB_USER=your-username
-MONGODB_PASSWORD=your-password
-MONGODB_AUTH_SOURCE=admin
-```
-
-**MongoDB Atlas 云服务配置**
-
-```env
-NODE_ENV=production
-MONGODB_PROTOCOL=mongodb+srv
-MONGODB_HOST=cluster0.xxxxx.mongodb.net
-MONGODB_DATABASE=clothing_inventory
-MONGODB_USER=your-username
-MONGODB_PASSWORD=your-password
-MONGODB_AUTH_SOURCE=admin
-```
-
-**重要说明：`MONGODB_AUTH_SOURCE` 配置**
-
-`MONGODB_AUTH_SOURCE` 指定用于认证的数据库名称。这是 MongoDB 认证的关键配置：
-
-- **默认值**：如果不设置 `MONGODB_AUTH_SOURCE`，系统会默认使用 `MONGODB_DATABASE` 的值
-- **常见值**：
-  - `admin`：如果用户是在 MongoDB 的 `admin` 数据库中创建的（最常见）
-  - 数据库名：如果用户是在目标数据库中创建的（如 `zhibo`、`clothing_inventory` 等）
-- **如何确定**：查看 MongoDB 中用户是在哪个数据库中创建的，就设置对应的 `authSource`
-
-**示例配置（用户在不同数据库中创建的情况）**
-
-如果用户 `zhibo` 是在 `zhibo` 数据库中创建的：
-
-```env
-NODE_ENV=production
-MONGODB_HOST=193.111.30.228
-MONGODB_PORT=27017
-MONGODB_DATABASE=zhibo
-MONGODB_USER=zhibo
-MONGODB_PASSWORD=your-password
-MONGODB_AUTH_SOURCE=zhibo
-```
-
-如果用户是在 `admin` 数据库中创建的：
-
-```env
-NODE_ENV=production
-MONGODB_HOST=193.111.30.228
-MONGODB_PORT=27017
-MONGODB_DATABASE=zhibo
-MONGODB_USER=zhibo
-MONGODB_PASSWORD=your-password
-MONGODB_AUTH_SOURCE=admin
-```
-
-### 启动应用
-
-**开发环境**
-
-```bash
-npm run dev
-```
-
-**生产环境**
-
-```bash
-npm run build
-npm run prod
-```
-
-### 运行测试
-
-```bash
-npm test
-```
-
-## API 文档
-
-- [API 接口总览](./API_OVERVIEW.md)
-- [图片上传 API](./UPLOAD_API.md)
-
-## 项目结构
-
-- `app/api/<资源名>/` 集中维护同一业务。以服装为例，`clothing/route.js` 处理全部服装操作，`clothing/service.js` 处理库存业务，`clothing/model.js` 定义数据结构。按需添加文件。
-- `app/api/public/` 提供匿名访问接口，复用对应业务的模型和服务。
-- `config` 管理数据库连接和配置。
-- `utils` 提供鉴权、请求处理和文件工具。
-- `scripts` 包含管理员工具和生产模式集成测试。
-- `tests` 包含接口回归测试。
-
-## 许可证
-
-MIT License
+后端远端为 https://github.com/jarrtyme/back-end.git，分支为 master。先运行 `git status -sb` 查看状态。无本地修改时可用 `git pull --ff-only origin master`。若出现分叉，先用 `git log --oneline --left-right HEAD...origin/master` 核对双方提交。环境文件、数据库记录和上传素材需单独管理。

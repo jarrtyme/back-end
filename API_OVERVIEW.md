@@ -19,3 +19,16 @@
 | `/api/settings` | getBasic, updateBasic, getNotification, updateNotification, getSecurity, updateSecurity |
 | `/api/uploads` | saveContent, list, upload, delete |
 | `/api/users` | getPermissions, setPermissions, setRole, update, delete, setStatus, setVipLevel, register, list |
+
+## 常用请求
+
+| 地址 | JSON 请求体 |
+| --- | --- |
+| /api/sessions | `{"action":"login","username":"用户名","password":"密码"}` |
+| /api/me | `{"action":"profile","workspace":true}` |
+| /api/settings | `{"action":"getBasic"}` |
+| /api/settings | `{"action":"updateBasic","siteName":"我的站点"}` |
+| /api/pages | `{"action":"list","page":1,"limit":10}` |
+| /api/public/pages | `{"action":"detail","id":"YM_ABCDEFGHIJKLMNOPQR"}` |
+
+设置按登录账号保存。菜单显示由角色、VIP 等级和权限模式决定，接口另有登录及角色检查。文件下载使用 GET 或 HEAD，见 [素材说明](UPLOAD_API.md)。

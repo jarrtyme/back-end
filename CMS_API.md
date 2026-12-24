@@ -52,7 +52,7 @@
 
 站点根目录可通过 VITE_DEFAULT_OWNER_ID 指定默认账号。页面名称在每个账号内唯一。素材管理按账号隔离，公开地址可直接读取，请勿上传隐私文件。
 
-## 手机端单列画布
+## 响应式画布
 
 /api/pages/schema 的 inlineTypes 列出可直接添加的基础组件。每个 block 选择 componentId 引用已有组件，或使用 inline 保存独立内容。两种方式可在同一数组内混排，数组顺序就是从上到下的显示顺序。复制时移除 _id。
 
@@ -65,6 +65,16 @@
 ```
 
 text、header、footer 和 markdown 使用 text。image 和 video 使用一个文件。carousel、grid、list、detail、scroll-snap、seamless 可附加最多 30 个不重复的文件。files 使用个人上传接口返回的 path，顺序与素材列表一致。空组件允许保存在草稿中，发布前需要补全或隐藏。预览和公开详情的 componentIds 包含可见实例，inline 实例由前端根据 kind 渲染。
+
+新增内置组件使用相同的 inline 结构。
+
+| kind | 组件 | 内容 |
+| --- | --- | --- |
+| headline | 渐变大标题 | text 首行标题，后续行介绍 |
+| metrics | 参数卡片 | text 每行一项，如 `24 小时 \| 续航时间` |
+| spotlight | 沉浸式封面 | files 选一张本人图片，text 可填标题和介绍 |
+| video | 视频 | files 选一个视频，填写标题启用滚动缩放 |
+| scroll-snap | 滑动卡片 | files 按顺序选择素材，按可用宽度显示 1 至 3 张 |
 
 ## 页面主键与分享地址
 
