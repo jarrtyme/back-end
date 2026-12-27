@@ -1,4 +1,5 @@
 const Settings = require('../settings/model')
+const { navigation } = require('../sites/service')
 const PageModel = require('./model')
 const { renderPages } = require('./layoutService')
 const { validPageId } = require('../../../utils/pageId')
@@ -97,9 +98,9 @@ const findById = async (id, ownerId) => {
 }
 
 // 更新页面信息
-const update = async (pageId, updateFields, ownerId) => {
+const update = async (pageId, updateFields, ownerId, revision) => {
   return PageModel.findOneAndUpdate(
-    { _id: pageId, ownerId },
+    { _id: pageId, ownerId, ...(revision === undefined ? {} : { revision }) },
     { $set: updateFields, $inc: { revision: 1 } },
     { new: true, runValidators: true }
   ).lean()
@@ -214,6 +215,7 @@ const findPublicById = async (id, ownerId) => {
       await renderPages([doc])
       const settings = await Settings.findOne({ ownerId: doc.ownerId }).select('basic').lean()
       if (settings) doc.site = settings.basic
+      doc.navigation = await navigation(doc.ownerId, doc._id)
     }
     return doc
   } catch (error) {

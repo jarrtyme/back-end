@@ -590,7 +590,12 @@ const batchCreate = async (items, ownerId) => {
   }
 }
 
+function findUrls(query) {
+  return MediaModel.distinct('url', query).maxTimeMS(30000).exec()
+}
+
 module.exports = {
+  findUrls,
   create,
   find,
   count,

@@ -1,3 +1,4 @@
+import { escapeRegex } from '@/utils/listQuery'
 import { actions, authenticated, success, failure } from '@/utils/endpoint'
 import ClothingService from './service'
 import { validateId } from './_clothing'
@@ -157,9 +158,12 @@ export const POST = actions({
   }),
 
   list: authenticated(async (ctx) => {
-    const { page = 1, limit = 10, minPurchasePrice, itemNumber } = ctx.data
+    const { page = 1, limit = 10, minPurchasePrice, itemNumber, keyword } = ctx.data
     const query = {}
     if (itemNumber) query.itemNumber = itemNumber
+    else if (typeof keyword === 'string' && keyword.trim()) {
+      query.itemNumber = { $regex: escapeRegex(keyword.trim()), $options: 'i' }
+    }
     if (Number.isFinite(minPurchasePrice)) query.purchasePrice = { $gte: minPurchasePrice }
     try {
       const result = await ClothingService.find(query, page, limit)

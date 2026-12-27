@@ -220,3 +220,18 @@ test('服装可关联 YM 主键页面', async () => {
   await call('/clothing', 'bindPage', { id: item._id, pageId: page._id })
   expect((await Clothing.findById(item._id).populate('pageId')).pageId._id).toBe(page._id)
 })
+
+test('站点导航按设备控制可见性，旧版保存请求保留高度与隐藏配置', async () => {
+  const { _id: id } = await call('/pages', 'create', { name: 'home' })
+  await Page.updateOne({ _id: id }, { isPublished: true, isActive: true })
+  const data = { name: '站点', items: [{ pageId: id, label: '首页' }] }
+  const site = await call('/sites', 'save', data)
+  const readNav = async () => (await call('/public/pages', 'detail', { id }, 200, true)).navigation
+  expect(await readNav()).toMatchObject({ showMobileNav: true, showDesktopNav: true, mobileNavHeight: 44 })
+  const update = { ...data, id: site._id, version: site.__v }
+  await call('/sites', 'save', { ...update, mobileNavHeight: 43 }, 400)
+  await call('/sites', 'save', { ...update, showMobileNav: 'false' }, 400)
+  const saved = await call('/sites', 'save', { ...update, showMobileNav: false, mobileNavHeight: 56 })
+  await call('/sites', 'save', { ...update, version: saved.__v })
+  expect(await readNav()).toMatchObject({ showMobileNav: false, showDesktopNav: true, mobileNavHeight: 56, homeId: id })
+})

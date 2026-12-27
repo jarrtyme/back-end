@@ -41,11 +41,11 @@ export function byId(handler) {
   return article((body) => validId(body.id) ? handler(body) : failure('内容 ID 无效', 400))
 }
 
-export function save({ id, ownerId, title, summary = '', markdown }) {
-  if (![title, summary, markdown].every(v => typeof v === 'string') || !markdown.trim()) {
-    return failure('请提供标题和 Markdown 正文', 400)
+export function save({ id, ownerId, title, summary = '', markdown, html }) {
+  if (![title, summary, html ?? markdown].every(v => typeof v === 'string') || !(html ?? markdown).trim()) {
+    return failure('请提供标题和正文', 400)
   }
-  const draft = { title, summary, markdown }
+  const draft = { title, summary, ...(html == null ? { markdown } : { html }) }
   return id ? Content.findOneAndUpdate({ _id: id, ownerId }, { $set: { draft } }, { new: true, runValidators: true })
     : Content.create({ ownerId, draft })
 }

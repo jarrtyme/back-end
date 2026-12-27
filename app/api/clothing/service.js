@@ -1,3 +1,4 @@
+const { pagination } = require('../../../utils/listQuery')
 const ClothingModel = require('./model')
 const PageModel = require('../pages/model')
 
@@ -15,8 +16,7 @@ const create = async (data) => {
 // 查询服装列表（支持分页和条件查询）
 const find = async (query, page = 1, limit = 10, populateComponents = false) => {
   try {
-    const pageNum = Math.max(1, parseInt(page, 10))
-    const limitNum = Math.max(1, Math.min(100, parseInt(limit, 10))) // 限制最大每页100条
+    const { pageNum, limitNum } = pagination(page, limit)
     const skip = (pageNum - 1) * limitNum
 
     let queryBuilder = ClothingModel.find(query).skip(skip).limit(limitNum).sort({ createdAt: -1 })

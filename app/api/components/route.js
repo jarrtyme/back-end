@@ -1,3 +1,4 @@
+import { pagination, escapeRegex } from '@/utils/listQuery'
 import { isValidDisplayType } from '@/config/displayType'
 import { isValidMediaType } from '@/config/mediaType'
 import { actions, authenticated, success, failure } from '@/utils/endpoint'
@@ -227,8 +228,7 @@ export const POST = actions({
       const { page = 1, limit = 10, isActive, displayType, name } = ctx.data
 
       // 限制分页参数，防止查询过大
-      const pageNum = Math.max(1, parseInt(page, 10))
-      const limitNum = Math.max(1, Math.min(100, parseInt(limit, 10))) // 最大每页100条
+      const { pageNum, limitNum } = pagination(page, limit)
 
       // 构建查询条件
       const searchQuery = { ownerId: ctx.user._id }
@@ -241,7 +241,7 @@ export const POST = actions({
       if (name && name.trim()) {
         // 名称模糊查询
         searchQuery.name = {
-          $regex: name.trim(),
+          $regex: escapeRegex(name.trim()),
           $options: 'i'
         }
       }

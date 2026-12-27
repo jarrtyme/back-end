@@ -1,3 +1,4 @@
+import { pagination, escapeRegex } from '@/utils/listQuery'
 import { actions, authenticated, success, failure } from '@/utils/endpoint'
 import { validateBlocks, renderPages, blockSchema } from './layoutService'
 import { loadPage, saveRevision } from './_layout'
@@ -10,17 +11,17 @@ import { DISPLAY_TYPE_VALUES } from '@/config/displayType'
 
 export const POST = actions({
   draft: authenticated(loadPage, ({ page }) => {
-    const { _id, name, ownerId, revision, isActive, isPublished } = page
+    const { _id, name, description, order, ownerId, revision, isActive, isPublished } = page
     return success({
       revision,
       blocks: page.draftBlocks ?? page.blocks ?? [],
       hasDraft: !!page.draftBlocks,
-      page: { _id, name, ownerId, isActive, isPublished }
+      page: { _id, name, description, order, ownerId, isActive, isPublished }
     })
   }),
 
   saveDraft: authenticated(loadPage, async ({ page, data, user }) => {
-    const error = await validateBlocks(data.blocks, user._id)
+    const error = await validateBlocks(data.blocks, user._id, data.id)
     if (error) return failure(error, 400)
     return saveRevision(page, { $set: { draftBlocks: data.blocks } })
   }),
@@ -41,7 +42,7 @@ export const POST = actions({
   publish: authenticated(loadPage, async ({ page, user }) => {
     if (!page.draftBlocks) return failure('没有待发布的草稿', 409)
     const blocks = JSON.parse(JSON.stringify(page.draftBlocks))
-    const error = await validateBlocks(blocks, user._id)
+    const error = await validateBlocks(blocks, user._id, page._id)
     if (error) return failure(error, 409)
     if (blocks.some((b) => b.enabled && b.inline && !hasContent(b.inline))) {
       return failure('请补全或隐藏空组件后再发布', 400)
@@ -111,8 +112,13 @@ export const POST = actions({
         updateFields.isActive = Boolean(updateFields.isActive)
       }
 
-      const updatedPage = await PageService.update(id, updateFields, ctx.user._id)
+      const { revision } = ctx.data
+      if (revision !== undefined && (!Number.isSafeInteger(revision) || revision < 0)) {
+        return failure('页面版本无效', 400)
+      }
+      const updatedPage = await PageService.update(id, updateFields, ctx.user._id, revision)
       if (!updatedPage) {
+        if (revision !== undefined) return failure('页面已变更，请重新加载', 409)
         return failure('Page not found', 404)
       }
 
@@ -179,8 +185,7 @@ export const POST = actions({
       const { page = 1, limit = 10, isActive, isPublished, name } = ctx.data
 
       // 限制分页参数，防止查询过大
-      const pageNum = Math.max(1, parseInt(page, 10))
-      const limitNum = Math.max(1, Math.min(100, parseInt(limit, 10))) // 最大每页100条
+      const { pageNum, limitNum } = pagination(page, limit)
 
       // 构建查询条件
       const searchQuery = { ownerId: ctx.user._id }
@@ -193,7 +198,7 @@ export const POST = actions({
       if (name && name.trim()) {
         // 名称模糊查询
         searchQuery.name = {
-          $regex: name.trim(),
+          $regex: escapeRegex(name.trim()),
           $options: 'i'
         }
       }

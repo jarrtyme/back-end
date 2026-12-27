@@ -1,3 +1,4 @@
+import { escapeRegex, pagination } from '@/utils/listQuery'
 import { actions, authenticated, requireAdmin, success, failure, endpoint } from '@/utils/endpoint'
 import MenuPermissionService from '@/app/api/permission-templates/service'
 import { isValidRole } from '@/config/role'
@@ -169,14 +170,15 @@ export const POST = actions({
 
       // 如果提供了搜索关键词（用户名或邮箱），使用 $or 查询
       if (username || email) {
-        const searchKeyword = username || email
+        const searchKeyword = escapeRegex(String(username || email))
         searchQuery.$or = [
           { username: { $regex: searchKeyword, $options: 'i' } },
           { email: { $regex: searchKeyword, $options: 'i' } }
         ]
       }
 
-      const result = await UserService.getUserList(searchQuery, page, limit)
+      const { pageNum, limitNum } = pagination(page, limit)
+      const result = await UserService.getUserList(searchQuery, pageNum, limitNum)
 
       return success(
         {

@@ -79,7 +79,10 @@ PageSchema.index({ createdAt: -1 }) // 创建时间索引
 
 // 创建 Mongoose 模型实例
 PageSchema.index({ ownerId: 1, name: 1 }, { unique: true, partialFilterExpression: { ownerId: { $type: 'objectId' } } })
-const PageModel = mongoose.models.Page || mongoose.model('Page', PageSchema)
+// 开发环境热更新时，旧模型仍持有上一次编译的嵌套组件规则。
+const PageModel = process.env.NODE_ENV === 'development'
+  ? mongoose.model('Page', PageSchema, undefined, { overwriteModels: true })
+  : mongoose.models.Page || mongoose.model('Page', PageSchema)
 
 // 导出模型供其他模块使用
 module.exports = PageModel

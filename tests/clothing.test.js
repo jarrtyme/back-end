@@ -80,6 +80,15 @@ describe('服装管理API测试', () => {
       expect(response.body.data.list).toHaveLength(5)
     })
 
+    test('货号按字面量模糊匹配并在分页前过滤', async () => {
+      await ClothingModel.create({ ...generateClothingData(), itemNumber: 'ABC[1]-blue' })
+      const response = await client.post('/api/clothing')
+        .send({ action: 'list', keyword: 'bc[1]', page: 1, limit: 1 })
+        .expect(200)
+      expect(response.body.data.pagination.total).toBe(1)
+      expect(response.body.data.list[0].itemNumber).toBe('ABC[1]-blue')
+    })
+
     test('应该支持分页查询', async () => {
       const response = await client
         .post('/api/clothing').send({ action: 'list' })

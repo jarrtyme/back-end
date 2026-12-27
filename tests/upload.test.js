@@ -70,6 +70,18 @@ describe('图片上传API测试', () => {
   })
 
   describe('获取图片列表', () => {
+    test('其他文件按描述筛选并返回关联媒体信息', async () => {
+      const uploaded = await client.post('/api/uploads')
+        .attach('files', Buffer.from('hello'), 'notes.txt').expect(200)
+      const media = await require('../app/api/media/model').create({
+        ownerId: user._id, type: 'text', url: uploaded.body.data.path,
+        descriptions: [{ text: '说明[1]' }]
+      })
+      const result = await client.post('/api/uploads')
+        .send({ action: 'list', fileType: 'non-media', description: '[1]' }).expect(200)
+      expect(result.body.data.list.map(file => file.mediaId)).toEqual([String(media._id)])
+    })
+
     test('应该成功获取图片列表', async () => {
       const response = await client
         .post('/api/uploads').send({ action: 'list' })

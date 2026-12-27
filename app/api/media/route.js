@@ -1,3 +1,4 @@
+import { pagination, escapeRegex } from '@/utils/listQuery'
 import { actions, authenticated, success, failure } from '@/utils/endpoint'
 import MediaService from './service'
 import { addFileUrl } from '@/utils/fileUrl'
@@ -308,8 +309,7 @@ export const POST = actions({
       const { page = 1, limit = 10, type, description } = ctx.data
 
       // 限制分页参数，防止查询过大
-      const pageNum = Math.max(1, parseInt(page, 10))
-      const limitNum = Math.max(1, Math.min(100, parseInt(limit, 10))) // 最大每页100条
+      const { pageNum, limitNum } = pagination(page, limit)
 
       // 构建查询条件
       const searchQuery = { ownerId: ctx.user._id }
@@ -326,11 +326,6 @@ export const POST = actions({
           .slice(0, 10) // 限制最多10个关键词，防止查询过慢
 
         if (keywords.length > 0) {
-          // 转义正则表达式特殊字符，防止注入和性能问题
-          const escapeRegex = (str) => {
-            return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-          }
-
           if (keywords.length === 1) {
             // 单个关键词：如果以^开头，使用前缀匹配（可以利用索引）
             const keyword = keywords[0]

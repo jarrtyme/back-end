@@ -1,5 +1,7 @@
+import { pagination, escapeRegex } from '@/utils/listQuery'
 import { actions, endpoint, success, failure } from '@/utils/endpoint'
 import { validId } from '@/app/api/pages/layoutService'
+import { domainHome } from '@/app/api/sites/service'
 import PageService from '@/app/api/pages/service'
 
 export const POST = actions({
@@ -12,7 +14,8 @@ export const POST = actions({
 
       const { ownerId } = ctx.data
       if (ownerId !== undefined && !validId(ownerId)) return failure('用户 ID 无效', 400)
-      const page = await PageService.findPublicById(id, ownerId)
+      const bound = id === 'home' && !ownerId ? await domainHome(ctx.request) : null
+      const page = await PageService.findPublicById(bound?.id || id, bound?.ownerId || ownerId)
       if (!page) {
         return failure('Page not found or not published', 404)
       }
@@ -29,8 +32,7 @@ export const POST = actions({
       const { page = 1, limit = 10, name } = ctx.data
 
       // 限制分页参数，防止查询过大
-      const pageNum = Math.max(1, parseInt(page, 10))
-      const limitNum = Math.max(1, Math.min(100, parseInt(limit, 10))) // 最大每页100条
+      const { pageNum, limitNum } = pagination(page, limit)
 
       // 构建查询条件
       const { ownerId } = ctx.data
@@ -39,7 +41,7 @@ export const POST = actions({
       if (name && name.trim()) {
         // 名称模糊查询
         searchQuery.name = {
-          $regex: name.trim(),
+          $regex: escapeRegex(name.trim()),
           $options: 'i'
         }
       }

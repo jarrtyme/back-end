@@ -220,13 +220,14 @@ class UserService {
     try {
       const skip = (page - 1) * limit
 
-      const users = await UserModel.find(query)
-        .select('-password')
-        .skip(skip)
-        .limit(limit)
-        .sort({ createdAt: -1 })
-
-      const total = await UserModel.countDocuments(query)
+      const [users, total] = await Promise.all([
+        UserModel.find(query)
+          .select('-password')
+          .skip(skip)
+          .limit(limit)
+          .sort({ createdAt: -1, _id: -1 }),
+        UserModel.countDocuments(query)
+      ])
 
       return {
         users,

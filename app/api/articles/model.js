@@ -3,7 +3,8 @@ const mongoose = require('mongoose')
 const article = new mongoose.Schema({
   title: { type: String, required: true, trim: true, maxlength: 120 },
   summary: { type: String, default: '', maxlength: 500 },
-  markdown: { type: String, required: true, maxlength: 80000 }
+  markdown: { type: String, maxlength: 80000 },
+  html: { type: String, maxlength: 80000 }
 }, { _id: false })
 
 const schema = new mongoose.Schema({
