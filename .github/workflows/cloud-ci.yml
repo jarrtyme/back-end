@@ -1,9 +1,9 @@
 name: Cloud CI
 on:
   pull_request:
-    branches: [master]
+    branches: [master, develop]
   push:
-    branches: [master]
+    branches: [master, develop]
   workflow_dispatch:
 permissions:
   contents: read
@@ -51,3 +51,30 @@ jobs:
           ssh -o BatchMode=yes -o ConnectTimeout=15 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
             -o UserKnownHostsFile="$d/hosts" -i "$d/key" -p "$PORT" "$USERNAME@$HOST" \
             "deploy-back-end $GITHUB_SHA"
+
+  staging:
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    environment: staging
+    concurrency: staging
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - name: Request deployment of verified revision
+        env:
+          KEY: ${{ secrets.STAGE_KEY }}
+          HOST_KEYS: ${{ secrets.STAGE_HOSTS }}
+          HOST: ${{ vars.GREEN_HOST }}
+          USERNAME: ${{ 'ootdstage' }}
+          PORT: ${{ vars.GREEN_PORT || '22' }}
+        run: |
+          set -euo pipefail
+          [[ "$HOST" =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ && "$USERNAME" =~ ^[a-z_][a-z0-9_-]*$ && "$PORT" =~ ^[0-9]+$ ]]
+          umask 077
+          d=$(mktemp -d)
+          trap 'rm -rf "$d"' EXIT
+          printf '%s\n' "$KEY" > "$d/key"
+          printf '%s\n' "$HOST_KEYS" > "$d/hosts"
+          ssh -o BatchMode=yes -o ConnectTimeout=15 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$d/hosts" -i "$d/key" -p "$PORT" "$USERNAME@$HOST" \
+            "test-back-end $GITHUB_SHA"
