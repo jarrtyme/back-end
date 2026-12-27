@@ -41,3 +41,9 @@ curl http://localhost:3000/api/public/pages -H 'Content-Type: application/json' 
 ## Git 同步
 
 后端远端为 https://github.com/jarrtyme/back-end.git，分支为 master。先运行 `git status -sb` 查看状态。无本地修改时可用 `git pull --ff-only origin master`。若出现分叉，先用 `git log --oneline --left-right HEAD...origin/master` 核对双方提交。环境文件、数据库记录和上传素材需单独管理。
+
+## 自动发布
+
+[Cloud CI](.github/workflows/cloud-ci.yml) 在拉取请求和推送到 `master` 时执行回归测试、生产构建及临时数据库接口测试。仅推送到 `master`、检查通过且仓库变量 `GREEN_DEPLOY_ENABLED` 为 `true` 时才会触发生产部署，包括仅修改文档的推送。手动运行工作流只执行检查。
+
+在 [Actions](https://github.com/jarrtyme/back-end/actions/workflows/cloud-ci.yml) 中按提交 SHA 查看 `deploy` 任务。若显示 skipped，说明该次运行跳过了发布。
