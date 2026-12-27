@@ -146,3 +146,63 @@ describe('图片上传API测试', () => {
     }
   })
 })
+
+describe('素材分组', () => {
+  const action = (action, data = {}, agent = client) => agent.post('/api/uploads').send({ action, ...data })
+  const upload = (name, groupId) => client.post('/api/uploads' + (groupId ? '?groupId=' + groupId : ''))
+    .attach('files', Buffer.from('image'), name)
+
+  afterEach(() => {
+    const { uploadsDir } = require('../config/paths')
+    fs.rmSync(path.join(uploadsDir, 'images', String(user._id)), { recursive: true, force: true })
+  })
+
+  test('上传、移动、分组筛选、重命名以及删除分组不删除素材', async () => {
+    const a = (await action('groupCreate', { name: '夏装' }).expect(200)).body.data._id
+    const b = (await action('groupCreate', { name: '冬装' }).expect(200)).body.data._id
+    await action('groupCreate', { name: ' 夏装 ' }).expect(409)
+    const grouped = (await upload('a.jpg', a).expect(200)).body.data
+    const plain = (await upload('b.jpg').expect(200)).body.data
+    const plain2 = (await upload('c.jpg').expect(200)).body.data
+    expect(grouped.groupId).toBe(a)
+    const list = (await action('list', { groupId: a, limit: 1 }).expect(200)).body.data
+    expect(list.total).toBe(1)
+    expect(list.list[0].path).toBe(grouped.path)
+    const ungrouped = (await action('list', { groupId: 'ungrouped', limit: 1 }).expect(200)).body.data
+    expect(ungrouped.total).toBe(2)
+    await action('groupMove', { paths: [plain.path, plain2.path], groupId: b }).expect(200)
+    const moved = (await action('list', { groupId: b }).expect(200)).body.data
+    expect(moved.total).toBe(2)
+    expect(moved.list.map(f => f.path).sort()).toEqual([plain.path, plain2.path].sort())
+    const media = (await client.post('/api/media').send({ action: 'list', groupId: b, limit: 1 }).expect(200)).body.data
+    expect(media.total).toBe(2)
+    await action('groupRename', { id: b, name: '新冬装' }).expect(200)
+    expect((await action('groupList').expect(200)).body.data.map(g => g.name)).toContain('新冬装')
+    await action('groupMove', { paths: [plain.path], groupId: null }).expect(200)
+    await action('groupDelete', { id: b }).expect(200)
+    const after = (await action('list', { groupId: 'ungrouped' }).expect(200)).body.data
+    expect(after.list.map(f => f.path).sort()).toEqual([plain.path, plain2.path].sort())
+    expect(after.list.every(f => f.groupId === null)).toBe(true)
+    await action('list', { groupId: b }).expect(404)
+    await action('delete', { filePath: grouped.path }).expect(200)
+    expect((await client.post('/api/media').send({ action: 'list', groupId: a }).expect(200)).body.data.total).toBe(0)
+  })
+
+  test('账号隔离并在上传前拒绝无效分组', async () => {
+    const id = (await action('groupCreate', { name: '私有分组' }).expect(200)).body.data._id
+    const uploaded = (await upload('private.jpg', id).expect(200)).body.data
+    const otherUser = await User.create({ username: 'other', email: 'other@example.com', password: 'test-password' })
+    const other = request.agent(app).set('Authorization', 'Bearer ' + generateToken(otherUser))
+    const otherGroup = (await action('groupCreate', { name: '私有分组' }, other).expect(200)).body.data._id
+    expect((await action('groupList', {}, other).expect(200)).body.data.map(g => g._id)).toEqual([otherGroup])
+    await action('groupRename', { id, name: '非法' }, other).expect(404)
+    await action('groupDelete', { id }, other).expect(404)
+    await action('groupMove', { paths: [uploaded.path], groupId: otherGroup }, other).expect(404)
+    await action('list', { groupId: id }, other).expect(404)
+    await other.post('/api/media').send({ action: 'list', groupId: id }).expect(404)
+    await upload('rejected.jpg', otherGroup).expect(404)
+    await upload('invalid.jpg', 'bad-id').expect(400)
+    expect((await action('list').expect(200)).body.data.total).toBe(1)
+    await request(app).post('/api/uploads').send({ action: 'groupList' }).expect(401)
+  })
+})

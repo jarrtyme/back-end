@@ -102,12 +102,13 @@ async function getMediaInfoMap(filePaths, ownerId) {
  * @returns {Promise<Object>} 文件列表结果
  */
 async function getFileList(options = {}) {
-  const { ownerId, page = 1, limit = 10, fileType, description } = options
+  const { ownerId, page = 1, limit = 10, fileType, description, groupId } = options
   const { pageNum, limitNum } = pagination(page, limit)
 
   const type = typeof fileType === 'string' ? fileType.trim() : ''
   const selected = categories.filter(category => {
     const categoryType = getFileTypeFromCategory(category)
+    if (type === 'media') return ['image', 'video'].includes(categoryType)
     if (type === 'non-media') return !['image', 'video'].includes(categoryType)
     return !type || type === categoryType
   })
@@ -117,6 +118,13 @@ async function getFileList(options = {}) {
   // 描述筛选
   if (description && description.trim()) {
     filteredFiles = await filterByDescription(filteredFiles, description, ownerId)
+  }
+
+  // 分组筛选必须在分页和统计之前，未分组也包含没有媒体记录的旧文件。
+  if (groupId !== undefined) {
+    const urls = await MediaService.findUrls({ ownerId, groupId: groupId === null ? { $ne: null } : groupId })
+    const matches = new Set(urls.map(normalizeUrlForStorage))
+    filteredFiles = filteredFiles.filter(file => matches.has(normalizeUrlForStorage(file.path)) !== (groupId === null))
   }
 
   filteredFiles.sort((a, b) => b.uploadTime.localeCompare(a.uploadTime) || a.path.localeCompare(b.path))
@@ -137,6 +145,7 @@ async function getFileList(options = {}) {
     return {
       ...file,
       mediaId: mediaInfo?._id?.toString() ?? null,
+      groupId: mediaInfo?.groupId?.toString() ?? null,
       isAddedToLibrary: mediaInfo ? mediaInfo.isAddedToLibrary ?? true : false,
       descriptions: mediaInfo?.descriptions || []
     }

@@ -11,6 +11,7 @@ const { MEDIA_TYPE_VALUES, DEFAULT_MEDIA_TYPE } = require('../../../config/media
  */
 const MediaSchema = new mongoose.Schema({
   ownerId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, immutable: true },
+  groupId: { type: mongoose.Schema.Types.ObjectId, ref: 'MediaGroup', default: null },
   // 文件类型：'image', 'video', 'document', 'archive', 'text', 'other'
   type: {
     type: String,
@@ -93,6 +94,7 @@ MediaSchema.index({ createdAt: -1 }) // 创建时间索引：用于排序
 
 // 创建 Mongoose 模型实例
 MediaSchema.index({ ownerId: 1, url: 1 }, { unique: true, partialFilterExpression: { ownerId: { $type: 'objectId' } } })
+MediaSchema.index({ ownerId: 1, groupId: 1, createdAt: -1 })
 const MediaModel = mongoose.models.Media || mongoose.model('Media', MediaSchema)
 
 // 导出模型供其他模块使用

@@ -9,8 +9,28 @@ import path from 'path'
 import { getFileType } from '@/utils/fileTypeUtils'
 import { addFileUrl } from '@/utils/fileUrl'
 import FileListService from './service'
+import GroupService from '../media/groupService'
+import MediaModel from '../media/model'
 
-function deleteSingleFile(filename, filePath, ownerId) {
+// 分组操作的输入错误与普通接口使用相同响应格式。
+const groupAction = handler => authenticated(async ctx => {
+  try { return success(await handler(ctx), '操作成功') }
+  catch (error) {
+    if (error.groupStatus) return failure(error.message, error.groupStatus)
+    throw error
+  }
+})
+
+async function validateUploadGroup(ctx) {
+  try {
+    ctx.groupId = await GroupService.resolveGroup(ctx.user._id, new URL(ctx.request.url).searchParams.get('groupId'))
+  } catch (error) {
+    if (error.groupStatus) return failure(error.message, error.groupStatus)
+    throw error
+  }
+}
+
+async function deleteSingleFile(filename, filePath, ownerId) {
   try {
     // 优先使用 filePath（包含分类目录），如果没有则使用 filename
     let targetPath
@@ -79,6 +99,8 @@ function deleteSingleFile(filename, filePath, ownerId) {
         }
       }
       fs.unlinkSync(targetPath)
+      const url = getRelativePath(targetPath)
+      await MediaModel.deleteMany({ ownerId, url: { $in: [url, url.slice(1)] } })
       return {
         success: true,
         path: targetPath
@@ -102,6 +124,12 @@ function deleteSingleFile(filename, filePath, ownerId) {
 }
 
 export const POST = actions({
+  groupList: groupAction(ctx => GroupService.list(ctx.user._id)),
+  groupCreate: groupAction(ctx => GroupService.create(ctx.user._id, ctx.data.name)),
+  groupRename: groupAction(ctx => GroupService.rename(ctx.user._id, ctx.data.id, ctx.data.name)),
+  groupDelete: groupAction(ctx => GroupService.remove(ctx.user._id, ctx.data.id)),
+  groupMove: groupAction(ctx => GroupService.move(ctx.user._id, ctx.data.paths, ctx.data.groupId)),
+
   saveContent: authenticated(async (ctx) => {
     try {
       const { filePath, content } = ctx.data
@@ -158,6 +186,7 @@ export const POST = actions({
   list: authenticated(async (ctx) => {
     try {
       const { page = 1, limit = 10, fileType, description } = ctx.data
+      const groupId = await GroupService.filter(ctx.user._id, ctx.data.groupId)
 
       // 使用文件列表服务获取文件列表
       const result = await FileListService.getFileList({
@@ -165,18 +194,20 @@ export const POST = actions({
         page,
         limit,
         fileType,
-        description
+        description,
+        groupId
       })
 
       // 添加完整 URL
       return success({ ...result, list: addFileUrl(result.list, ctx.request) }, '获取文件列表成功')
     } catch (error) {
+      if (error.groupStatus) return failure(error.message, error.groupStatus)
       console.error('获取文件列表错误:', error)
       return failure('获取文件列表失败', 500)
     }
   }),
 
-  upload: authenticated(receiveFiles, (ctx) => {
+  upload: authenticated(validateUploadGroup, receiveFiles, async (ctx) => {
     try {
       if (!ctx.files || ctx.files.length === 0) {
         return failure('请选择要上传的文件', 400)
@@ -197,6 +228,11 @@ export const POST = actions({
           uploadTime: new Date().toISOString()
         }
       })
+
+      if (ctx.groupId) {
+        await GroupService.move(ctx.user._id, uploadedFiles.map(file => file.path), String(ctx.groupId))
+        uploadedFiles.forEach(file => { file.groupId = ctx.groupId })
+      }
 
       // 添加完整 URL（传入 req 以自动匹配协议）
       const filesWithUrl = addFileUrl(uploadedFiles, ctx.request)
@@ -223,12 +259,20 @@ export const POST = actions({
         `成功上传 ${uploadedFiles.length} 个文件`
       )
     } catch (error) {
+      // 分组写入失败时回收本次上传的新文件及记录，避免误报成功。
+      if (ctx.groupId && ctx.files?.length) {
+        await Promise.allSettled([
+          MediaModel.deleteMany({ ownerId: ctx.user._id, url: { $in: ctx.files.map(file => getRelativePath(file.path)) } }),
+          ...ctx.files.map(file => fs.promises.unlink(file.path))
+        ])
+      }
+      if (error.groupStatus) return failure(error.message, error.groupStatus)
       console.error('文件上传错误:', error)
       return failure('文件上传失败', 500)
     }
   }),
 
-  delete: authenticated((ctx) => {
+  delete: authenticated(async (ctx) => {
     try {
       const { filename, filePath, files } = ctx.data
 
@@ -237,10 +281,10 @@ export const POST = actions({
         const results = []
         const errors = []
 
-        files.forEach((file, index) => {
+        for (const [index, file] of files.entries()) {
           try {
             const { filename: itemFilename, filePath: itemFilePath } = file
-            const deleteResult = deleteSingleFile(itemFilename, itemFilePath, ctx.user._id)
+            const deleteResult = await deleteSingleFile(itemFilename, itemFilePath, ctx.user._id)
             if (deleteResult.success) {
               results.push({
                 index,
@@ -261,7 +305,7 @@ export const POST = actions({
               error: error.message
             })
           }
-        })
+        }
 
         const statusCode = errors.length === 0 ? 200 : 207 // 207 = Multi-Status
         return success(
@@ -278,7 +322,7 @@ export const POST = actions({
       }
 
       // 单个删除模式
-      const deleteResult = deleteSingleFile(filename, filePath, ctx.user._id)
+      const deleteResult = await deleteSingleFile(filename, filePath, ctx.user._id)
       if (deleteResult.success) {
         return success(
           {

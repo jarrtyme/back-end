@@ -1,6 +1,7 @@
 import { pagination, escapeRegex } from '@/utils/listQuery'
 import { actions, authenticated, success, failure } from '@/utils/endpoint'
 import MediaService from './service'
+import GroupService from './groupService'
 import { addFileUrl } from '@/utils/fileUrl'
 import { isValidMediaType } from '@/config/mediaType'
 import { normalizeUrlForStorage } from '@/utils/urlUtils'
@@ -313,6 +314,8 @@ export const POST = actions({
 
       // 构建查询条件
       const searchQuery = { ownerId: ctx.user._id }
+      const groupId = await GroupService.filter(ctx.user._id, ctx.data.groupId)
+      if (groupId !== undefined) searchQuery.groupId = groupId
       if (type) {
         searchQuery.type = type
       }
@@ -378,6 +381,7 @@ export const POST = actions({
         'Media items retrieved successfully'
       )
     } catch (error) {
+      if (error.groupStatus) return failure(error.message, error.groupStatus)
       console.error('Error finding media items:', error)
       return failure('Error finding media items', 500)
     }
