@@ -4,6 +4,7 @@ const { join } = require('node:path')
 const { Readable } = require('node:stream')
 const root = join(__dirname, '../app/api')
 const routes = new Map(readdirSync(root, { recursive: true })
+  .map(name => name.replaceAll('\\', '/'))
   .filter(name => name.endsWith('/route.js'))
   .map(file => ['/api/' + file.slice(0, -9), require(join(root, file)).POST]))
 
