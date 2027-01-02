@@ -17,7 +17,7 @@ export function article(handler) {
 }
 
 export function list(publicOnly) {
-  return article(async ({ page = 1, limit = 10, title = '', ownerId, diary = false, diaryDate }) => {
+  return article(async ({ page = 1, limit = 10, title = '', ownerId, diary = false, includeAll = false, diaryDate }) => {
     if (!Number.isSafeInteger(page) || page < 1 || page > 1000000 ||
         !Number.isInteger(limit) || limit < 1 || limit > 100 || typeof title !== 'string' || title.length > 120) {
       return failure('分页或标题参数无效', 400)
@@ -26,10 +26,10 @@ export function list(publicOnly) {
     const filter = publicOnly ? { ownerId, publishedAt: { $ne: null } } : { ownerId }
     const field = publicOnly ? 'published' : 'draft'
     if (!publicOnly) {
-      if (typeof diary !== 'boolean' || (diaryDate !== undefined && (!diary || !validDate(diaryDate)))) {
+      if (typeof includeAll !== 'boolean' || typeof diary !== 'boolean' || (diaryDate !== undefined && (!diary || !validDate(diaryDate)))) {
         return failure('日记筛选条件无效', 400)
       }
-      filter['draft.diaryDate'] = diaryDate ?? { $exists: diary }
+      if (!includeAll || diaryDate) filter['draft.diaryDate'] = diaryDate ?? { $exists: diary }
     }
     if (title) filter[field + '.title'] = new RegExp(title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i')
     const [rows, total] = await Promise.all([
