@@ -18,6 +18,20 @@ beforeEach(async () => {
   token = generateToken(admin)
 })
 
+test('日记按日期筛选，公开接口只返回已发布快照', async () => {
+  const draft = { title: '旅行', markdown: '第一天', diaryDate: '2026-02-28' }
+  await call('/articles', 'create', { ...draft, diaryDate: '2026-02-29' }, 400)
+  const { _id: id } = await call('/articles', 'create', draft)
+  expect((await call('/articles', 'list')).total).toBe(0)
+  expect((await call('/articles', 'list', { diary: true, diaryDate: draft.diaryDate })).total).toBe(1)
+  await call('/public/articles', 'detail', { id }, 404, true)
+  await call('/articles', 'publish', { id })
+  await call('/articles', 'update', { ...draft, id, diaryDate: '2026-03-01', markdown: '私密修改' })
+  expect(await call('/public/articles', 'detail', { id }, 200, true)).toMatchObject(draft)
+  await call('/articles', 'unpublish', { id })
+  await call('/public/articles', 'detail', { id }, 404, true)
+})
+
 test('拖拽、重复组件、版本冲突、草稿隔离、发布和下线', async () => {
   const { _id: id } = await call('/pages', 'create', { name: 'home' })
   const component = await Component.create({ ownerId, name: 'banner', displayType: 'grid' })
